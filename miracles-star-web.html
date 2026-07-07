@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Miracles Star — Web Controller</title>
+<style>
+  :root{
+    --bg:#0f1117; --panel:#171a23; --panel2:#1e2230; --text:#eef0f5;
+    --muted:#9aa1b2; --accent:#7c5cff; --accent2:#ff5c8a; --ok:#37d67a; --warn:#ffb020;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(1200px 600px at 20% -10%, #241f3a 0%, var(--bg) 60%);
+    color:var(--text); min-height:100vh; padding:24px;
+  }
+  .wrap{max-width:720px;margin:0 auto}
+  h1{font-size:22px;font-weight:700;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:20px}
+  .card{
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid rgba(255,255,255,.06);
+    border-radius:var(--radius); padding:18px; margin-bottom:16px;
+    box-shadow:0 10px 30px rgba(0,0,0,.25);
+  }
+  .row{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .row:last-child{margin-bottom:0}
+  label{font-size:13px;color:var(--muted);min-width:110px}
+  input[type=range]{flex:1;accent-color:var(--accent)}
+  input[type=color]{width:48px;height:36px;border:none;border-radius:10px;background:none;cursor:pointer}
+  select{
+    flex:1; background:var(--panel); color:var(--text); border:1px solid rgba(255,255,255,.1);
+    border-radius:10px; padding:8px 10px; font-size:14px;
+  }
+  button{
+    border:none; border-radius:12px; padding:10px 16px; font-size:14px; font-weight:600;
+    cursor:pointer; transition:transform .1s ease, opacity .2s ease;
+  }
+  button:active{transform:scale(.96)}
+  .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+  .btn-ghost{background:rgba(255,255,255,.06);color:var(--text)}
+  .btn-ghost:hover{background:rgba(255,255,255,.1)}
+  .status{
+    display:inline-flex;align-items:center;gap:8px;font-size:13px;padding:6px 12px;border-radius:999px;
+    background:rgba(255,255,255,.06);
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:#555}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .toggle-group{display:flex;gap:8px;flex-wrap:wrap}
+  .toggle-group button{flex:1;min-width:70px}
+  .toggle-group button.active{background:var(--accent);color:#fff}
+  .warn-box{
+    background:rgba(255,176,32,.1); border:1px solid rgba(255,176,32,.3);
+    color:var(--warn); padding:12px 14px; border-radius:12px; font-size:13px; margin-bottom:16px;
+  }
+  h3{font-size:14px;margin:0 0 12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .log{
+    background:#0a0b10; border-radius:10px; padding:10px; font-family:monospace; font-size:11px;
+    color:#7fda9a; max-height:100px; overflow-y:auto; margin-top:10px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>✨ Miracles Star — Web Controller</h1>
+  <div class="sub">Bluetooth LE orqali LED chiroqni boshqarish (browser: Chrome / Edge, Android yoki Desktop)</div>
+
+  <div class="warn-box" id="compatWarning" style="display:none">
+    ⚠️ Bu brauzer Web Bluetooth'ni qo'llab-quvvatlamaydi. Iltimos Chrome yoki Edge'dan foydalaning (Safari/iOS ishlamaydi).
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <span class="status"><span class="dot" id="statusDot"></span><span id="statusText">Ulanmagan</span></span>
+      <div style="display:flex;gap:8px">
+        <button class="btn-primary" id="connectBtn">Ulanish</button>
+        <button class="btn-ghost" id="disconnectBtn" style="display:none">Uzish</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Rang</h3>
+    <div class="row">
+      <label>Tanlang</label>
+      <input type="color" id="colorPicker" value="#ff3355">
+    </div>
+    <div class="row">
+      <label>Yorug'lik</label>
+      <input type="range" id="brightness" min="3" max="1000" value="1000">
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Rejim</h3>
+    <div class="row">
+      <label>Effekt</label>
+      <select id="modeSelect"></select>
+    </div>
+    <div class="row">
+      <label>Tezlik</label>
+      <input type="range" id="speed" min="0" max="100" value="50">
+    </div>
+    <div class="row">
+      <label>Yo'nalish</label>
+      <div class="toggle-group">
+        <button class="btn-ghost active" data-dir="1">Oldinga</button>
+        <button class="btn-ghost" data-dir="0">Orqaga</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Mikrofon (musiqaga sinxron)</h3>
+    <div class="row">
+      <label>Holati</label>
+      <div class="toggle-group">
+        <button class="btn-ghost" id="micOn">Yoqish</button>
+        <button class="btn-ghost active" id="micOff">O'chirish</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>Rejim</label>
+      <select id="micMode">
+        <option value="1">Klassik</option>
+        <option value="2">Sakrash</option>
+        <option value="3">Oqim</option>
+        <option value="4">Puls</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>Sezgirlik</label>
+      <input type="range" id="micSens" min="0" max="100" value="50">
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Qurilma sozlamalari</h3>
+    <div class="row">
+      <label>RGB tartibi</label>
+      <select id="rgbOrder">
+        <option value="1">RGB</option><option value="2">RBG</option>
+        <option value="3">GRB</option><option value="4">GBR</option>
+        <option value="5">BRG</option><option value="6">BGR</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>LED soni</label>
+      <input type="range" id="ledCount" min="8" max="300" value="60">
+      <span id="ledCountVal" style="min-width:36px;text-align:right;font-size:13px">60</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Kompyuter mikrofoni orqali (real-vaqt)</h3>
+    <div class="sub" style="margin-bottom:10px">Bu — telefondagi "mikrofon rejimi"ning veb-brauzer versiyasi. Kompyuteringiz mikrofonidan tovush balandligini o'qib, shunga qarab rangni jonli o'zgartiradi.</div>
+    <div class="row">
+      <label>Holati</label>
+      <div class="toggle-group">
+        <button class="btn-ghost" id="webMicOn">Yoqish</button>
+        <button class="btn-ghost active" id="webMicOff">O'chirish</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>Sezgirlik</label>
+      <input type="range" id="webMicGain" min="1" max="10" value="4">
+    </div>
+    <div class="row">
+      <label>Yangilanish</label>
+      <input type="range" id="webMicSpeed" min="80" max="500" value="150">
+      <span id="webMicSpeedVal" style="min-width:52px;text-align:right;font-size:13px">150ms</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Tizim ovozi orqali (pleyerdagi musiqa)</h3>
+    <div class="sub" style="margin-bottom:10px">
+      Mikrofon emas — kompyuterda chalinayotgan musiqani (Spotify, YouTube, va h.k.) to'g'ridan-to'g'ri ushlaydi. Yoqqanda brauzer ekran/vkladka ulashish oynasini ochadi — shu yerda <b>"Tovushni ham ulashish" ("Share audio")</b> belgisini albatta yoqing.
+    </div>
+    <div class="row">
+      <label>Holati</label>
+      <div class="toggle-group">
+        <button class="btn-ghost" id="sysAudioOn">Yoqish</button>
+        <button class="btn-ghost active" id="sysAudioOff">O'chirish</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>Sezgirlik</label>
+      <input type="range" id="sysAudioGain" min="1" max="10" value="4">
+    </div>
+    <div class="row">
+      <label>Yangilanish</label>
+      <input type="range" id="sysAudioSpeed" min="80" max="500" value="150">
+      <span id="sysAudioSpeedVal" style="min-width:52px;text-align:right;font-size:13px">150ms</span>
+    </div>
+    <div class="warn-box" style="margin-top:12px;margin-bottom:0">
+      ℹ️ Windows/ChromeOS'da butun ekranni ulashsangiz tizim ovozi to'liq ishlaydi. macOS'da tizim ovozini ulashish OS cheklovi tufayli ko'pincha ishlamaydi — o'rniga bitta brauzer vkladkasini (masalan Spotify Web/YouTube ochiq tab) tanlab, "tab audio" ulashing.
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Jurnal</h3>
+    <div class="log" id="log">Kutilmoqda...</div>
+  </div>
+</div>
+
+<script>
+const SERVICE_UUID = '0000fff0-0000-1000-8000-00805f9b34fb';
+const WRITE_CHAR_UUID = '0000fff3-0000-1000-8000-00805f9b34fb';
+const NOTIFY_CHAR_UUID = '0000fff4-0000-1000-8000-00805f9b34fb';
+
+let device = null, server = null, writeChar = null;
+
+const $ = (id) => document.getElementById(id);
+const log = (msg) => {
+  const el = $('log');
+  const time = new Date().toLocaleTimeString();
+  el.innerHTML = `[${time}] ${msg}<br>` + el.innerHTML;
+};
+
+if (!navigator.bluetooth) {
+  $('compatWarning').style.display = 'block';
+  $('connectBtn').disabled = true;
+}
+
+function setConnected(isConnected) {
+  $('statusDot').classList.toggle('on', isConnected);
+  $('statusText').textContent = isConnected ? 'Ulandi' : 'Ulanmagan';
+  $('connectBtn').style.display = isConnected ? 'none' : 'inline-block';
+  $('disconnectBtn').style.display = isConnected ? 'inline-block' : 'none';
+}
+
+async function connect() {
+  try {
+    log('Qurilma qidirilmoqda...');
+    device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: [SERVICE_UUID]
+    });
+    device.addEventListener('gattserverdisconnected', () => {
+      setConnected(false);
+      log('Ulanish uzildi.');
+    });
+    server = await device.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE_UUID);
+    writeChar = await service.getCharacteristic(WRITE_CHAR_UUID);
+
+    try {
+      const notifyChar = await service.getCharacteristic(NOTIFY_CHAR_UUID);
+      await notifyChar.startNotifications();
+      notifyChar.addEventListener('characteristicvaluechanged', (e) => {
+        const bytes = new Uint8Array(e.target.value.buffer);
+        log('Qurilmadan: ' + Array.from(bytes).join(','));
+      });
+    } catch (e) { /* notify ixtiyoriy */ }
+
+    setConnected(true);
+    log(`Ulandi: ${device.name || 'Noma\'lum qurilma'}`);
+  } catch (err) {
+    log('Xato: ' + err.message);
+  }
+}
+
+function disconnect() {
+  if (device && device.gatt.connected) device.gatt.disconnect();
+  setConnected(false);
+}
+
+async function sendBytes(arr) {
+  if (!writeChar) { log('Avval ulaning!'); return; }
+  try {
+    await writeChar.writeValueWithoutResponse(new Uint8Array(arr));
+    log('Yuborildi: ' + arr.join(','));
+  } catch (err) {
+    log('Yozish xatosi: ' + err.message);
+  }
+}
+
+// ---- RGB -> HSV (protokol hue 0-360, sat 0-1000 shkalada, APK dagi kabi) ----
+function rgbToHsvPacket(r, g, b) {
+  r/=255; g/=255; b/=255;
+  const max=Math.max(r,g,b), min=Math.min(r,g,b), d=max-min;
+  let h=0;
+  if(d!==0){
+    if(max===r) h=((g-b)/d)%6;
+    else if(max===g) h=(b-r)/d+2;
+    else h=(r-g)/d+4;
+    h*=60; if(h<0) h+=360;
+  }
+  const s = max===0?0:d/max;
+  const hue = Math.round(h);
+  const sat = Math.round(s*1000);
+  return [hue, sat];
+}
+
+function hexToRgb(hex){
+  const v = parseInt(hex.slice(1),16);
+  return [(v>>16)&255,(v>>8)&255,v&255];
+}
+
+// ---- Ilova ichidan chiqarib olingan haqiqiy effektlar ro'yxati (1-99) ----
+const EFFECTS = {
+  1:"Avtomatik aylanma",2:"Simfoniya",3:"Rang-barang energiya",4:"Rang-barang sakrash",
+  5:"Qizil-yashil-ko'k sakrash",6:"Sariq-ko'k-binafsha sakrash",7:"7 rang milt-milt",
+  8:"Qizil-yashil-ko'k milt-milt",9:"Sariq-binafsha-ko'k milt-milt",10:"7 rang o'tish",
+  11:"Qizil-sariq navbatlashgan o'tish",12:"Qizil-binafsha navbatlashgan o'tish",
+  13:"Yashil-yashil navbatlashgan o'tish",14:"Yashil-sariq navbatlashgan o'tish",
+  15:"Ko'k-binafsha navbatlashgan o'tish",16:"Qizil poyga",17:"Yashil poyga",18:"Ko'k poyga",
+  19:"Sariq poyga",20:"Moviy poyga",21:"Binafsha poyga",22:"Oq poyga",
+  23:"Rang-barang ta'qib chirog'i",24:"Qizil-yashil-ko'k ergashuv",
+  25:"Sariq-moviy-binafsha ergashuv chirog'i",26:"Rang-barang pirillash",
+  27:"Qizil-yashil-ko'k pirillash",28:"Sariq-moviy-binafsha pirillash",
+  29:"Rang-barang chizish",30:"Qizil-yashil-ko'k rang chizish",
+  31:"Sariq-moviy-binafsha rang chizish",32:"Rang-barang chizish (yopiq-tortish)",
+  33:"Qizil-yashil-ko'k (yopiq-tortish)",34:"Sariq-moviy-binafsha (yopiq-tortish)",
+  35:"7 rang ochilib-yopilish",36:"Qizil-yashil-ko'k ochilib-yopilish",
+  37:"Sariq-moviy-binafsha ochilib-yopilish",38:"Qizil ochilib-yopilish",
+  39:"Yashil ochilib-yopilish",40:"Ko'k ochilib-yopilish",41:"Sariq ochilib-yopilish",
+  42:"Moviy ochilib-yopilish",43:"Binafsha ochilib-yopilish",44:"Oq ochilib-yopilish",
+  45:"7 rang yorug'-qorong'u o'tish",46:"Ko'k-qizil-yashil yorug'-qorong'u",
+  47:"Binafsha-yashil-sariq yorug'-qorong'u",48:"6 rang yorug'-qorong'u (qizil)",
+  49:"6 rang yorug'-qorong'u (yashil)",50:"6 rang yorug'-qorong'u (ko'k)",
+  51:"6 rang yorug'-qorong'u (moviy)",52:"6 rang yorug'-qorong'u (sariq)",
+  53:"6 rang yorug'-qorong'u (binafsha)",54:"6 rang yorug'-qorong'u (oq)",
+  55:"7 rang oqar suv",56:"Ko'k-yashil-qizil oqim",57:"Binafsha-yashil-sariq oqim",
+  58:"Qizil-yashil oqim",59:"Yashil-ko'k oqim",60:"Sariq-ko'k oqim",61:"Sariq-moviy oqim",
+  62:"Ko'k-binafsha oqim",63:"Qora-oq oqim",64:"Oq-qizil-oq oqim",65:"Oq-yashil-oq oqim",
+  66:"Oq-ko'k-oq oqim",67:"Oq-sariq-oq oqim",68:"Oq-yashil-oq oqim",69:"Oq-binafsha-oq oqim",
+  70:"Qizil-oq-qizil oqim",71:"Yashil-oq-yashil oqim",72:"Ko'k-oq-ko'k oqim",
+  73:"Sariq-oq-sariq oqim",74:"Ko'k-oq-ko'k oqim",75:"Binafsha-oq-binafsha oqim",
+  76:"7 rang quyruq (trailing)",77:"Qizil quyruq",78:"Yashil quyruq",79:"Ko'k quyruq",
+  80:"Sariq quyruq",81:"Moviy quyruq",82:"Binafsha quyruq",83:"Oq quyruq",
+  84:"Qizil yugurish",85:"Yashil yugurish",86:"Ko'k yugurish",87:"Sariq yugurish",
+  88:"Moviy yugurish",89:"Binafsha yugurish",90:"Oq yugurish",91:"7 rang yugurish",
+  92:"Ko'k-yashil-qizil yugurish",93:"Binafsha-moviy-sariq yugurish",
+  94:"Ko'k-binafsha-moviy-sariq yugurish",95:"Ko'k-yashil-moviy-sariq yugurish",
+  96:"Oq fonda qizil nuqta yugurishi",97:"Qizil fonda yashil nuqta yugurishi",
+  98:"Yashil fonda ko'k nuqta yugurishi",99:"Ko'k fonda sariq nuqta yugurishi"
+};
+
+(function populateModes(){
+  const sel = $('modeSelect');
+  for (let i=1;i<=99;i++){
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = `${i}. ${EFFECTS[i] || 'Effekt '+i}`;
+    sel.appendChild(opt);
+  }
+})();
+
+// ---- Boshqaruv elementlari ----
+$('connectBtn').onclick = connect;
+$('disconnectBtn').onclick = disconnect;
+
+$('colorPicker').oninput = (e) => {
+  const [r,g,b] = hexToRgb(e.target.value);
+  const [hue, sat] = rgbToHsvPacket(r,g,b);
+  sendBytes([0xBC,4,6,(hue>>8)&255,hue&255,(sat>>8)&255,sat&255,0,0,0x55]);
+};
+
+$('brightness').onchange = (e) => {
+  const v = parseInt(e.target.value);
+  sendBytes([0xBC,5,6,(v>>8)&255,v&255,0,0,0,0,0x55]);
+};
+
+$('modeSelect').onchange = (e) => {
+  const v = parseInt(e.target.value);
+  sendBytes([0xBC,6,2,Math.floor(v/255),v%255,0x55]);
+};
+
+$('speed').onchange = (e) => {
+  const v = parseInt(e.target.value);
+  sendBytes([0xBC,8,1,v,0x55]);
+};
+
+document.querySelectorAll('[data-dir]').forEach(btn=>{
+  btn.onclick = () => {
+    document.querySelectorAll('[data-dir]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const dirFlag = parseInt(btn.dataset.dir); // UI holati
+    const wireVal = dirFlag === 1 ? 0 : 1; // APKdagi teskari mantiq
+    sendBytes([0xBC,7,1,wireVal,0x55]);
+  };
+});
+
+$('micOn').onclick = () => {
+  $('micOn').classList.add('active'); $('micOff').classList.remove('active');
+  sendBytes([0xBC,15,1,1,0x55]);
+};
+$('micOff').onclick = () => {
+  $('micOff').classList.add('active'); $('micOn').classList.remove('active');
+  sendBytes([0xBC,15,1,0,0x55]);
+};
+$('micMode').onchange = (e) => {
+  const map = {1:1,2:4,3:3,4:2}; // APKdagi radio-tugma xaritasi
+  sendBytes([0xBC,17,1,map[e.target.value],0x55]);
+};
+$('micSens').onchange = (e) => {
+  sendBytes([0xBC,18,1,parseInt(e.target.value),0x55]);
+};
+
+$('rgbOrder').onchange = (e) => {
+  sendBytes([0xBC,2,1,parseInt(e.target.value),0x55]);
+};
+$('ledCount').oninput = (e) => { $('ledCountVal').textContent = e.target.value; };
+$('ledCount').onchange = (e) => {
+  const v = parseInt(e.target.value);
+  sendBytes([0xBC,3,2,Math.floor(v/256),v%256,0x55]);
+};
+
+// ---- Musiqaga reaktiv rang (mikrofon YOKI tizim ovozi manbasidan, APKning musiqa-reaktiv rejimi kabi) ----
+// APK 140 rangli spektr palitrasidan foydalangan (qizil->sariq->yashil->moviy->ko'k->binafsha->qizil).
+const PALETTE_140 = Array.from({length:140}, (_,i) => {
+  const hue = (i/140)*360;
+  return hslToRgb(hue/360, 1, 0.5);
+});
+function hslToRgb(h,s,l){
+  function f(n){
+    const k=(n+h*12)%12;
+    const a=s*Math.min(l,1-l);
+    return l - a*Math.max(-1,Math.min(k-3,9-k,1));
+  }
+  return [Math.round(f(0)*255), Math.round(f(8)*255), Math.round(f(4)*255)];
+}
+
+let activeAudioSource = null; // 'mic' | 'system' | null
+let audioStream=null, audioCtx=null, analyser=null, audioTimer=null, analyserData=null;
+
+function audioReactiveTick(gainEl) {
+  analyser.getByteTimeDomainData(analyserData);
+  let sum = 0;
+  for (let i=0;i<analyserData.length;i++){ const v=(analyserData[i]-128)/128; sum += v*v; }
+  const rms = Math.sqrt(sum/analyserData.length);
+  const gain = parseInt($(gainEl).value);
+  const level = Math.min(1, rms * gain * 3);
+  const idx = Math.min(139, Math.floor(level*140));
+  const [r,g,b] = PALETTE_140[idx];
+  const [hue, sat] = rgbToHsvPacket(r,g,b);
+  // APKda musiqa-reaktiv rang cmd=9 orqali yuborilgan (statik rang cmd=4 dan farqli)
+  sendBytes([0xBC,9,6,(hue>>8)&255,hue&255,(sat>>8)&255,sat&255,0,0,0x55]);
+}
+
+function stopAudioReactive() {
+  if (audioTimer) clearInterval(audioTimer);
+  if (audioStream) audioStream.getTracks().forEach(t=>t.stop());
+  if (audioCtx) audioCtx.close();
+  audioTimer=null; audioStream=null; audioCtx=null; analyser=null; analyserData=null;
+  if (activeAudioSource === 'mic') { $('webMicOff').classList.add('active'); $('webMicOn').classList.remove('active'); }
+  if (activeAudioSource === 'system') { $('sysAudioOff').classList.add('active'); $('sysAudioOn').classList.remove('active'); }
+  activeAudioSource = null;
+}
+
+function startAudioReactiveTimer(gainEl, speedEl) {
+  analyserData = new Uint8Array(analyser.fftSize);
+  const interval = parseInt($(speedEl).value);
+  audioTimer = setInterval(() => audioReactiveTick(gainEl), interval);
+}
+
+async function startWebMic() {
+  stopAudioReactive();
+  try {
+    audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const source = audioCtx.createMediaStreamSource(audioStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 1024;
+    source.connect(analyser);
+    activeAudioSource = 'mic';
+    startAudioReactiveTimer('webMicGain', 'webMicSpeed');
+    log('Kompyuter mikrofoni yoqildi.');
+  } catch (err) {
+    log('Mikrofon xatosi: ' + err.message);
+    stopAudioReactive();
+  }
+}
+
+async function startSystemAudio() {
+  stopAudioReactive();
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    const audioTracks = stream.getAudioTracks();
+    stream.getVideoTracks().forEach(t=>t.stop()); // video shart emas, faqat audio kerak
+    if (audioTracks.length === 0) {
+      log('Audio topilmadi. Ulashish oynasida "Share audio" / "Tovushni ham ulashish" belgisini yoqishni unutmang.');
+      stream.getTracks().forEach(t=>t.stop());
+      return;
+    }
+    audioStream = stream;
+    audioStream.getAudioTracks()[0].addEventListener('ended', stopAudioReactive);
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const source = audioCtx.createMediaStreamSource(audioStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 1024;
+    source.connect(analyser);
+    activeAudioSource = 'system';
+    startAudioReactiveTimer('sysAudioGain', 'sysAudioSpeed');
+    log('Tizim ovozi ulandi.');
+  } catch (err) {
+    log('Tizim ovozi xatosi: ' + err.message);
+    stopAudioReactive();
+  }
+}
+
+$('webMicOn').onclick = () => {
+  $('webMicOn').classList.add('active'); $('webMicOff').classList.remove('active');
+  startWebMic();
+};
+$('webMicOff').onclick = stopAudioReactive;
+
+$('sysAudioOn').onclick = () => {
+  $('sysAudioOn').classList.add('active'); $('sysAudioOff').classList.remove('active');
+  startSystemAudio();
+};
+$('sysAudioOff').onclick = stopAudioReactive;
+
+$('webMicSpeed').oninput = (e) => {
+  $('webMicSpeedVal').textContent = e.target.value + 'ms';
+  if (activeAudioSource === 'mic') startAudioReactiveTimer('webMicGain','webMicSpeed');
+};
+$('sysAudioSpeed').oninput = (e) => {
+  $('sysAudioSpeedVal').textContent = e.target.value + 'ms';
+  if (activeAudioSource === 'system') startAudioReactiveTimer('sysAudioGain','sysAudioSpeed');
+};
+</script>
+</body>
+</html>
